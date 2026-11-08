@@ -1,0 +1,222 @@
+SET
+
+============================================================================
+Q1. VEHICLE RISK PROFILE  (vehicle detail page / buyer comparison)
+    For one make-model-year: complaints, severity and official actions per
+    component category. Combines complaints, recalls and investigations.
+============================================================================
+   component_category   | complaints | pct  | crash_or_fire | injury_cmpl | recalls | latest_recall | investigations 
+------------------------+------------+------+---------------+-------------+---------+---------------+----------------
+ ENGINE                 |        788 | 74.7 |             3 |           1 |       0 |               |              0
+ POWER TRAIN            |        100 |  9.5 |             1 |           0 |       1 | 2022-06-10    |              0
+ UNKNOWN OR OTHER       |         36 |  3.4 |             2 |           1 |       0 |               |              0
+ ELECTRICAL SYSTEM      |         35 |  3.3 |             0 |           0 |       1 | 2016-08-24    |              0
+ FUEL/PROPULSION SYSTEM |         31 |  2.9 |             0 |           0 |       0 |               |              0
+ SERVICE BRAKES         |         12 |  1.1 |             0 |           0 |       0 |               |              0
+ EXTERIOR LIGHTING      |         10 |  0.9 |             0 |           0 |       0 |               |              0
+ STRUCTURE              |          6 |  0.6 |             0 |           0 |       0 |               |              0
+ STEERING               |          6 |  0.6 |             1 |           0 |       0 |               |              0
+ VISIBILITY             |          5 |  0.5 |             0 |           0 |       2 | 2026-06-09    |              0
+ VEHICLE SPEED CONTROL  |          5 |  0.5 |             0 |           0 |       0 |               |              0
+ EQUIPMENT              |          3 |  0.3 |             0 |           0 |       1 | 2026-01-15    |              0
+ SEAT BELTS             |          3 |  0.3 |             0 |           0 |       0 |               |              0
+ SUSPENSION             |          3 |  0.3 |             0 |           0 |       0 |               |              0
+ AIR BAGS               |          3 |  0.3 |             1 |           1 |       0 |               |              0
+ WHEELS                 |          3 |  0.3 |             0 |           0 |       0 |               |              0
+ LATCHES/LOCKS/LINKAGES |          2 |  0.2 |             0 |           0 |       0 |               |              0
+ TIRES                  |          2 |  0.2 |             0 |           0 |       0 |               |              0
+ BACK OVER PREVENTION   |          1 |  0.1 |             0 |           0 |       0 |               |              0
+ SEATS                  |          1 |  0.1 |             0 |           0 |       0 |               |              0
+
+
+============================================================================
+Q2. EARLY-WARNING SPIKES  (analyst dashboard)
+    Vehicle x component-category combinations whose complaints in the latest 3 full
+    months are far above their average of the 6 months before. Uses the
+    mv_monthly_complaints analytics fact table and window functions.
+============================================================================
+   make    |     model      | model_year |   component_category   | recent_3m | recent_avg_month | baseline_avg_month | spike_ratio | rank 
+-----------+----------------+------------+------------------------+-----------+------------------+--------------------+-------------+------
+ HONDA     | ODYSSEY        |       2026 | ENGINE                 |        22 |              7.3 |                0.7 |         7.3 |    1
+ HONDA     | RIDGELINE      |       2024 | ENGINE                 |        18 |              6.0 |                0.2 |         6.0 |    2
+ HONDA     | ODYSSEY        |       2026 | ELECTRICAL SYSTEM      |        18 |              6.0 |                0.8 |         6.0 |    2
+ JEEP      | GRAND CHEROKEE |       2026 | ENGINE                 |        17 |              5.7 |                0.8 |         5.7 |    4
+ HONDA     | PILOT          |       2022 | ENGINE                 |        16 |              5.3 |                1.0 |         5.3 |    5
+ HONDA     | RIDGELINE      |       2024 | ELECTRICAL SYSTEM      |        15 |              5.0 |                0.8 |         5.0 |    6
+ JEEP      | WRANGLER       |       2023 | FUEL/PROPULSION SYSTEM |        24 |              8.0 |                1.7 |         4.8 |    7
+ GMC       | YUKON          |       2026 | ENGINE                 |        24 |              8.0 |                1.8 |         4.4 |    8
+ HONDA     | RIDGELINE      |       2025 | ELECTRICAL SYSTEM      |        15 |              5.0 |                1.2 |         4.3 |    9
+ TESLA     | MODEL 3        |       2018 | SUSPENSION             |        24 |              8.0 |                2.0 |         4.0 |   10
+ FORD      | EDGE           |       2016 | ENGINE                 |        34 |             11.3 |                3.0 |         3.8 |   11
+ CHEVROLET | SILVERADO 1500 |       2026 | POWER TRAIN            |        17 |              5.7 |                1.5 |         3.8 |   11
+ CHEVROLET | SILVERADO 1500 |       2026 | ELECTRICAL SYSTEM      |        17 |              5.7 |                1.5 |         3.8 |   11
+ TESLA     | MODEL Y        |       2026 | BACK OVER PREVENTION   |        17 |              5.7 |                1.5 |         3.8 |   11
+ TESLA     | MODEL Y        |       2021 | SUSPENSION             |        20 |              6.7 |                1.8 |         3.6 |   15
+
+
+============================================================================
+Q3. UNRECALLED HOTSPOTS  (early-warning candidates)
+    Vehicle x component categories with many complaints since 2025 (incl. severe
+    ones) but NO recall and NO investigation covering that category yet.
+============================================================================
+  make  |   model    | model_year |     component_category      | complaints | severe | first_seen | last_seen  
+--------+------------+------------+-----------------------------+------------+--------+------------+------------
+ FORD   | ESCAPE     |       2017 | ENGINE                      |        788 |      3 | 2025-01-01 | 2026-11-05
+ FORD   | ESCAPE     |       2018 | ENGINE                      |        689 |      4 | 2025-01-01 | 2026-11-04
+ FORD   | F-150      |       2019 | POWER TRAIN                 |        443 |      5 | 2025-01-03 | 2026-11-05
+ HONDA  | ACCORD     |       2018 | ENGINE                      |        386 |      2 | 2025-01-03 | 2026-11-04
+ HONDA  | PROLOGUE   |       2024 | STEERING                    |        266 |      1 | 2025-01-01 | 2026-11-01
+ HONDA  | ODYSSEY    |       2025 | ELECTRICAL SYSTEM           |        240 |      1 | 2025-07-21 | 2026-11-05
+ FORD   | ESCAPE     |       2019 | ENGINE                      |        231 |      2 | 2025-01-14 | 2026-11-05
+ TOYOTA | HIGHLANDER |       2021 | POWER TRAIN                 |        204 |      1 | 2025-01-16 | 2026-11-05
+ JEEP   | WRANGLER   |       2024 | FUEL/PROPULSION SYSTEM      |        197 |      3 | 2025-05-20 | 2026-11-05
+ JEEP   | WRANGLER   |       2024 | POWER TRAIN                 |        177 |      1 | 2025-01-02 | 2026-11-01
+ HONDA  | ODYSSEY    |       2019 | FORWARD COLLISION AVOIDANCE |        176 |      2 | 2025-01-16 | 2026-10-30
+ RAM    | 1500       |       2016 | SERVICE BRAKES              |        171 |      6 | 2025-01-03 | 2026-11-04
+ TOYOTA | HIGHLANDER |       2019 | POWER TRAIN                 |        170 |      0 | 2025-01-04 | 2026-11-04
+ HONDA  | PROLOGUE   |       2024 | POWER TRAIN                 |        156 |      1 | 2025-01-17 | 2026-11-03
+ HONDA  | ACCORD     |       2019 | ENGINE                      |        142 |      3 | 2025-01-04 | 2026-11-03
+
+
+============================================================================
+Q4. NARRATIVE SEARCH  (search page; full-text index on complaint text)
+    2018 Ford F-150 complaints describing a loss of power or stall at highway
+    speed, ranked by relevance, with a highlighted snippet.
+============================================================================
+  odino   | received_date | rank  |                                                       snippet                                                        
+----------+---------------+-------+----------------------------------------------------------------------------------------------------------------------
+ 11747587 | 2026-07-01    | 0.386 | [highway] speeds, leaving the vehicle completely [stalled] and un-drivable
+ 11692420 | 2025-10-09    | 0.329 | [stalling] and shuddering at [highway] speeds, which could
+ 11736623 | 2026-05-08    | 0.156 | [stalling] out. Dealer states it is designed to do this, but due to [power] [loss] a collision
+ 11715411 | 2026-02-03    | 0.116 | [stalling] and put me and others at risk with possible [loss] of power/motion while moving. Especially while driving
+ 11765754 | 2026-09-21    | 0.099 | [stalled] on [Interstate] I-20 while driving 60 MPH, causing
+ 11683951 | 2025-08-29    | 0.099 | [stalls] out in intersections. When it shifts it goes into neutral and my motor races making it extremely
+ 11655057 | 2025-04-16    | 0.080 | [highway] speeds in 10 gear and my transmission lost [power]. Could not accelerate at all transmission
+ 11677133 | 2025-07-30    | 0.011 | [highway], after a stoplight/sign or in the middle of intersections leading to a temporarily [stalled]
+
+
+============================================================================
+Q5. INVESTIGATION OUTCOMES  (context for the early-warning model)
+    How often each type of NHTSA investigation (opened since 2015) ended in
+    at least one recall, and how long investigations stay open.
+============================================================================
+ type_code |      description       | opened | led_to_recall | pct_recall | still_open | median_days_open 
+-----------+------------------------+--------+---------------+------------+------------+------------------
+ PE        | Preliminary Evaluation |    233 |            63 |       27.0 |         21 |              333
+ RQ        | Recall Query           |     63 |            18 |       28.6 |         14 |              329
+ DP        | Defect Petition        |     60 |             5 |        8.3 |          9 |              211
+ EA        | Engineering Analysis   |     53 |            11 |       20.8 |         19 |            956.5
+ AQ        | Audit Query            |     30 |             0 |        0.0 |         11 |             1193
+ EQ        | Equipment Query        |     15 |             4 |       26.7 |          0 |              235
+
+
+============================================================================
+Q6. RECALL LAG  (does the complaint signal come before the recall?)
+    For vehicle recalls filed since 2025-03: how many complaints about the same
+    vehicle + component category arrived in the 60 days BEFORE the recall.
+============================================================================
+ campaign_no | report_received_date |        filed_by        | component_category | complaints_60d_before | potentially_affected |                                consequence                                
+-------------+----------------------+------------------------+--------------------+-----------------------+----------------------+---------------------------------------------------------------------------
+ 25V274000   | 2025-04-24           | GENERAL MOTORS, LLC    | ENGINE             |                   534 |               597571 | Engine failure increases the risk of a crash....
+ 25V741000   | 2025-10-30           | CHRYSLER (FCA US, LLC) | ELECTRICAL SYSTEM  |                   285 |               320068 | A vehicle fire can increase the risk of injury....
+ 26V237000   | 2026-04-14           | FORD MOTOR COMPANY     | POWER TRAIN        |                    99 |              1392935 | Unexpectedly downshifting into second gear may result in a loss of veh...
+ 26V068000   | 2026-02-05           | HYUNDAI MOTOR AMERICA  | ELECTRICAL SYSTEM  |                    73 |                   27 | An electrical short in the high voltage battery system increases the r...
+ 26V083000   | 2026-02-12           | GENERAL MOTORS, LLC    | POWER TRAIN        |                    71 |                 1055 | Rear wheel lock up increases the risk of a crash....
+ 26V402000   | 2026-06-24           | FORD MOTOR COMPANY     | POWER TRAIN        |                    70 |               741195 | Park system damage may result in a vehicle rollaway, increasing the ri...
+ 25V347000   | 2025-05-23           | FORD MOTOR COMPANY     | STRUCTURE          |                    64 |               492145 | Door trim that detaches while driving can create a road hazard, increa...
+ 26V225000   | 2026-04-09           | CHRYSLER (FCA US, LLC) | ELECTRICAL SYSTEM  |                    64 |                65348 | An instrument panel display that fails to show critical safety informa...
+ 26V104000   | 2026-02-20           | FORD MOTOR COMPANY     | EXTERIOR LIGHTING  |                    63 |              4381878 | Trailer lights or brakes that do not function can reduce the driver’s ...
+ 25V298000   | 2025-05-08           | CHRYSLER (FCA US, LLC) | ELECTRICAL SYSTEM  |                    61 |                   71 | A driver's side air bag that does not deploy as intended increases the...
+
+
+============================================================================
+Q7. ALERT EVALUATION  (nightly job: which saved-vehicle alerts fire today?)
+    Evaluates every active alert rule against complaints received in its
+    window, ending at the newest complaint in the database.
+============================================================================
+ display_name |     nickname     |   make    |     model      | model_year |  component_group  | scope | min_complaints | window_days | matched | triggered 
+--------------+------------------+-----------+----------------+------------+-------------------+-------+----------------+-------------+---------+-----------
+ Riley Silva  | Family hauler    | TESLA     | MODEL Y        |       2023 | (any)             | all   |              5 |          30 |      26 | t
+ Morgan Silva | Second car       | JEEP      | WRANGLER       |       2024 | (any)             | all   |              5 |          30 |      24 | t
+ Emerson Kim  | Teen's first car | CHEVROLET | SILVERADO 1500 |       2026 | (any)             | all   |              5 |          30 |      23 | t
+ Riley Nguyen | Family hauler    | RAM       | 1500           |       2025 | (any)             | all   |              5 |          30 |      20 | t
+ Riley Nguyen | Commuter         | HONDA     | PILOT          |       2016 | (any)             | all   |              5 |          30 |      18 | t
+ Jordan Smith | Weekend car      | FORD      | F-150          |       2019 | (any)             | all   |              5 |          30 |      17 | t
+ Devon Walker | Work truck       | FORD      | F-150          |       2018 | (any)             | all   |              5 |          30 |      16 | t
+ Riley Nguyen | Road-trip car    | HONDA     | PILOT          |       2017 | (any)             | all   |              5 |          30 |      12 | t
+ Morgan Silva | Commuter         | HONDA     | ACCORD         |       2019 | ELECTRICAL SYSTEM | all   |              3 |          90 |      12 | t
+ Devon Walker | Teen's first car | HONDA     | PILOT          |       2017 | (any)             | all   |              5 |          30 |      12 | t
+ Jamie Patel  | Daily driver     | HYUNDAI   | TUCSON HYBRID  |       2025 | (any)             | all   |              5 |          30 |      11 | t
+ Riley Silva  | Second car       | CHEVROLET | TAHOE          |       2021 | (any)             | all   |              5 |          30 |      11 | t
+ Skyler Patel | Weekend car      | HYUNDAI   | PALISADE       |       2026 | (any)             | all   |              5 |          30 |      11 | t
+ Hayden Silva | Second car       | RAM       | 2500           |       2018 | (any)             | all   |              5 |          30 |      10 | t
+ Quinn Okafor | Second car       | GMC       | YUKON XL       |       2023 | (any)             | all   |              5 |          30 |      10 | t
+
+
+============================================================================
+Q8. MONTHLY TREND  (trend chart on the vehicle page)
+    Monthly complaints for the selected vehicle, top-3 component categories.
+============================================================================
+  month  | component_category | complaints | running_total 
+---------+--------------------+------------+---------------
+ 2025-01 | ELECTRICAL SYSTEM  |          3 |             3
+ 2025-03 | ELECTRICAL SYSTEM  |          1 |             4
+ 2025-04 | ELECTRICAL SYSTEM  |          3 |             7
+ 2025-05 | ELECTRICAL SYSTEM  |          2 |             9
+ 2025-06 | ELECTRICAL SYSTEM  |          1 |            10
+ 2025-07 | ELECTRICAL SYSTEM  |          1 |            11
+ 2025-08 | ELECTRICAL SYSTEM  |          1 |            12
+ 2025-09 | ELECTRICAL SYSTEM  |          2 |            14
+ 2025-10 | ELECTRICAL SYSTEM  |          5 |            19
+ 2026-01 | ELECTRICAL SYSTEM  |          2 |            21
+ 2026-02 | ELECTRICAL SYSTEM  |          2 |            23
+ 2026-03 | ELECTRICAL SYSTEM  |          2 |            25
+ 2026-04 | ELECTRICAL SYSTEM  |          4 |            29
+ 2026-06 | ELECTRICAL SYSTEM  |          1 |            30
+ 2026-07 | ELECTRICAL SYSTEM  |          2 |            32
+ 2026-08 | ELECTRICAL SYSTEM  |          1 |            33
+ 2026-09 | ELECTRICAL SYSTEM  |          2 |            35
+ 2025-01 | ENGINE             |         49 |            49
+ 2025-02 | ENGINE             |         41 |            90
+ 2025-03 | ENGINE             |         45 |           135
+ 2025-04 | ENGINE             |         58 |           193
+ 2025-05 | ENGINE             |         61 |           254
+ 2025-06 | ENGINE             |         59 |           313
+ 2025-07 | ENGINE             |         88 |           401
+ 2025-08 | ENGINE             |         58 |           459
+ 2025-09 | ENGINE             |         39 |           498
+ 2025-10 | ENGINE             |         38 |           536
+ 2025-11 | ENGINE             |         15 |           551
+ 2025-12 | ENGINE             |         29 |           580
+ 2026-01 | ENGINE             |         20 |           600
+ 2026-02 | ENGINE             |         19 |           619
+ 2026-03 | ENGINE             |         22 |           641
+ 2026-04 | ENGINE             |         25 |           666
+ 2026-05 | ENGINE             |         24 |           690
+ 2026-06 | ENGINE             |         32 |           722
+ 2026-07 | ENGINE             |         33 |           755
+ 2026-08 | ENGINE             |         19 |           774
+ 2026-09 | ENGINE             |         18 |           792
+ 2026-10 | ENGINE             |         13 |           805
+ 2026-11 | ENGINE             |          4 |           809
+ 2025-01 | POWER TRAIN        |          6 |             6
+ 2025-02 | POWER TRAIN        |          3 |             9
+ 2025-03 | POWER TRAIN        |          7 |            16
+ 2025-04 | POWER TRAIN        |          6 |            22
+ 2025-05 | POWER TRAIN        |         12 |            34
+ 2025-06 | POWER TRAIN        |          6 |            40
+ 2025-07 | POWER TRAIN        |          9 |            49
+ 2025-08 | POWER TRAIN        |          6 |            55
+ 2025-09 | POWER TRAIN        |          2 |            57
+ 2025-10 | POWER TRAIN        |          2 |            59
+ 2025-11 | POWER TRAIN        |          4 |            63
+ 2025-12 | POWER TRAIN        |          6 |            69
+ 2026-01 | POWER TRAIN        |          2 |            71
+ 2026-02 | POWER TRAIN        |          5 |            76
+ 2026-04 | POWER TRAIN        |          6 |            82
+ 2026-05 | POWER TRAIN        |          2 |            84
+ 2026-06 | POWER TRAIN        |          4 |            88
+ 2026-07 | POWER TRAIN        |          7 |            95
+ 2026-08 | POWER TRAIN        |          4 |            99
+ 2026-09 | POWER TRAIN        |          1 |           100
+

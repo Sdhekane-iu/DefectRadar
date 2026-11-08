@@ -1,0 +1,47 @@
+1/6 creating schema
+ran 01_schema.sql
+2/6 cleaning raw files and loading staging tables
+  complaints: 212,014 raw rows -> 209,001 vehicle complaint-component rows (141,359 complaints); 665 rows had PII redacted
+  recalls: 247,176 raw rows -> 220,429 vehicle recall rows (13,743 campaigns, 109,693 distinct campaign/vehicle/component rows)
+  investigations: 154,456 raw rows -> 120,142 rows opened since 2010 (785 investigations, 120,142 distinct vehicle/component/recall rows)
+3/6 transforming staging -> normalized tables
+ran 02_transform.sql
+4/6 triggers, functions, views
+ran 03_triggers_views.sql
+5/6 synthetic application data
+  synthetic users, garages, alerts and annotations created (seed=532)
+6/6 record counts
+table                             rows
+--------------------------------------
+manufacturers                    1,310
+makes                            1,148
+models                           9,262
+vehicle_variants                43,371
+component_groups                    52
+components                         722
+complaints                     141,359
+complaint_components           209,001
+recalls                         13,743
+recall_vehicles                109,666
+investigation_types                  8
+investigations                     785
+investigation_vehicles          24,868
+investigation_recalls              832
+us_states                           62
+users                               40
+garage_vehicles                     51
+alert_rules                        127
+annotations                        150
+audit_log                          419
+load_issues                      1,558
+mv_monthly_complaints          128,155
+
+load issues by field/action:
+    1,105  COMPLAINTS_RECEIVED_2025-2026.txt  FAILDATE             set NULL: failure date earlier than the vehicle's model year - 1 (e.g. 19691231 placeholder)
+      335  FLAT_INV.txt                       CAMPNO               link skipped: campaign not in loaded recall scope (non-vehicle or pre-2010)
+      100  COMPLAINTS_RECEIVED_2025-2026.txt  VEH_SPEED            set NULL: speed > 200 mph
+       12  COMPLAINTS_RECEIVED_2025-2026.txt  STATE                set NULL: not a valid US state/territory code
+        5  COMPLAINTS_RECEIVED_2025-2026.txt  FAILDATE             set NULL: failure date after date complaint was received
+        1  COMPLAINTS_RECEIVED_2025-2026.txt  STATE_OF_INCIDENT    set NULL: not a valid US state/territory code
+
+finished in 115s; counts saved to outputs/load_report.txt

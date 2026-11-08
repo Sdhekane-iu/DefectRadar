@@ -1,0 +1,39 @@
+SET
+BEGIN
+CREATE TABLE
+CREATE FUNCTION
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ #  |                                   test                                   |     outcome     | sqlstate |                                             message                                             
+----+--------------------------------------------------------------------------+-----------------+----------+-------------------------------------------------------------------------------------------------
+  1 | 1. complaint: failure date after received date                           | PASS - rejected | 23514    | new row for relation "complaints" violates check constraint "ck_fail_before_received"
+  2 | 2. complaint: vehicle speed 999 mph                                      | PASS - rejected | 23514    | new row for relation "complaints" violates check constraint "complaints_vehicle_speed_check"
+  3 | 3. complaint: unknown state code 'UN'                                    | PASS - rejected | 23503    | insert or update on table "complaints" violates foreign key constraint "complaints_consumer_sta
+  4 | 4. complaint: vehicle variant does not exist                             | PASS - rejected | 23503    | insert or update on table "complaints" violates foreign key constraint "complaints_variant_id_f
+  5 | 5. complaint: duplicate ODINO                                            | PASS - rejected | 23505    | duplicate key value violates unique constraint "complaints_pkey"
+  6 | 6. complaint: unknown complaint source code                              | PASS - rejected | 23514    | new row for relation "complaints" violates check constraint "complaints_complaint_source_check"
+  7 | 7. complaint: empty narrative                                            | PASS - rejected | 23514    | new row for relation "complaints" violates check constraint "complaints_description_check"
+  8 | 8. complaint: same component listed twice                                | PASS - rejected | 23505    | duplicate key value violates unique constraint "complaint_components_pkey"
+  9 | 9. variant: second "unknown year" row for one model (NULLS NOT DISTINCT) | PASS - rejected | 23505    | duplicate key value violates unique constraint "uq_variant"
+ 10 | 10. variant: model year 1890                                             | PASS - rejected | 23514    | new row for relation "vehicle_variants" violates check constraint "vehicle_variants_model_year_
+ 11 | 11. recall: malformed campaign number                                    | PASS - rejected | 23514    | new row for relation "recalls" violates check constraint "recalls_campaign_no_check"
+ 12 | 12. recall: manufacturing end before begin                               | PASS - rejected | 23514    | new row for relation "recalls" violates check constraint "ck_mfg_window"
+ 13 | 13. investigation: closed before it was opened                           | PASS - rejected | 23514    | new row for relation "investigations" violates check constraint "ck_inv_dates"
+ 14 | 14. investigation: prefix does not match type (EA number typed as PE)    | PASS - rejected | 23514    | new row for relation "investigations" violates check constraint "ck_inv_type_prefix"
+ 15 | 15. delete a vehicle variant still referenced by complaints              | PASS - rejected | 23503    | update or delete on table "vehicle_variants" violates foreign key constraint "complaints_varian
+ 16 | 16. user: duplicate e-mail with different case                           | PASS - rejected | 23505    | duplicate key value violates unique constraint "uq_users_email_ci"
+ 17 | 17. user: malformed e-mail                                               | PASS - rejected | 23514    | new row for relation "users" violates check constraint "users_email_check"
+ 18 | 18. user: unknown role                                                   | PASS - rejected | 23514    | new row for relation "users" violates check constraint "users_role_check"
+ 19 | 19. alert: window of 0 days                                              | PASS - rejected | 23514    | new row for relation "alert_rules" violates check constraint "alert_rules_window_days_check"
+ 20 | 20. annotation by a vehicle owner (trigger: analysts/admins only)        | PASS - rejected | 23514    | user 43 has role owner, only analyst/admin may annotate complaints
+ 21 | 21. annotation with an unknown label                                     | PASS - rejected | 23514    | new row for relation "annotations" violates check constraint "annotations_label_check"
+ 22 | 22. garage: add an 11th vehicle (trigger: max 10 per user)               | PASS - rejected | 23514    | user 43 already has 10 garage vehicles
+ 23 | 23. garage: same nickname twice for one user                             | PASS - rejected | 23505    | duplicate key value violates unique constraint "garage_vehicles_user_id_nickname_key"
+ 24 | 24. positive control: valid complaint accepted                           | PASS - accepted |          | 
+
+ passed | total 
+--------+-------
+     24 |    24
+
+ROLLBACK

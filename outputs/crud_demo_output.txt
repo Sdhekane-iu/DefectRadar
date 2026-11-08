@@ -1,0 +1,153 @@
+SET
+SET
+DELETE 0
+
+=================== CREATE ===================
+-- C1. Sign-up: create a vehicle owner and an analyst account
+ user_id |          email           |  role   | home_state |     created_at      
+---------+--------------------------+---------+------------+---------------------
+      41 | demo.owner@example.com   | owner   | IN         | 2026-11-08 18:15:56
+      42 | demo.analyst@example.com | analyst | IN         | 2026-11-08 18:15:56
+
+INSERT 0 2
+-- C2. Add a 2017 Ford Escape to the owner's garage. add_garage_vehicle() looks up
+--     the vehicle and creates the garage row + 2 default alert rules in ONE transaction.
+ new_garage_id 
+---------------
+            52
+
+-- C3. Invalid request: a vehicle that does not exist. The function raises an error
+--     and NOTHING is written (no orphan garage row, no orphan alerts).
+psql:sql/04_crud_demo.sql:38: ERROR:  unknown vehicle: 1890 FORD ESCAPE
+CONTEXT:  PL/pgSQL function add_garage_vehicle(integer,text,text,smallint,text,integer) line 15 at RAISE
+ garage_rows_for_owner 
+-----------------------
+                     1
+
+-- C4. Analyst tags a 2017 Escape complaint about loss of power for follow-up
+SET
+ annotation_id |  odino   |    label     |                            note                             |     created_at      
+---------------+----------+--------------+-------------------------------------------------------------+---------------------
+           151 | 11774063 | needs_review | Stalling at highway speed - compare with recent PTU recalls | 2026-11-08 18:15:56
+
+INSERT 0 1
+
+==================== READ ====================
+-- R1. Garage dashboard for the owner (vehicle, recent complaints, recalls, active alerts)
+  nickname   | make | model  | model_year | complaints_last_90d | recalls_total | active_alerts 
+-------------+------+--------+------------+---------------------+---------------+---------------
+ Demo Escape | FORD | ESCAPE |       2017 |                  58 |             4 |             2
+
+-- R2. The alert rules that were created with the vehicle
+ alert_id | component_group | min_complaints | window_days | severe_only | is_active 
+----------+-----------------+----------------+-------------+-------------+-----------
+      128 | (any component) |              5 |          30 | f           | t
+      129 | (any component) |              1 |          30 | t           | t
+
+-- R3. Vehicle page: 5 most recent severe complaints (crash / fire / injury) for this vehicle
+  odino   | received_date | crash | fire | injured |                                           narrative                                           
+----------+---------------+-------+------+---------+-----------------------------------------------------------------------------------------------
+ 11741676 | 2026-06-02    | t     | f    |       0 | My power lines were not installed properly and leaked all over burning up my transmission....
+ 11685568 | 2025-09-07    | t     | f    |       0 | My engine is internally leaking coolant. I consistently smell a sweet smell. I consistentl...
+ 11666420 | 2025-06-11    | f     | t    |       1 | When driving the vehicle it suddenly lost all acceleration power. I coasted to side of roa...
+ 11665291 | 2025-06-06    | t     | f    |       0 | The contact called on behalf of her husband, who owns a 2017 Ford Escape. The contact stat...
+ 11664902 | 2025-06-04    | t     | f    |       1 | The contact owns a 2017 Ford Escape. The contact stated while driving 65 MPH, the passenge...
+
+-- R4. Recalls that cover the garage vehicle
+ campaign_no | report_received_date |                                       defect                                        
+-------------+----------------------+-------------------------------------------------------------------------------------
+ 26V374000   | 2026-06-09           | Ford Motor Company (Ford) is recalling certain 2017 Escape vehicles previously r...
+ 26V011000   | 2026-01-15           | Ford Motor Company (Ford) is recalling certain 2013-2018 Focus, 2013-2019 Escape...
+ 22V413000   | 2022-06-10           | Ford Motor Company (Ford) is recalling certain 2013-2019 Escape, 2013-2018 C-Max...
+ 16V617000   | 2016-08-24           | Ford Motor Company (Ford) is recalling certain model year 2017 Ford Escape Titan...
+
+
+=================== UPDATE ===================
+SET
+-- U1. Owner makes the general alert more sensitive: 5 -> 3 complaints, 30 -> 60 days
+-- before:
+ alert_id | min_complaints | window_days 
+----------+----------------+-------------
+      128 |              5 |          30
+
+ alert_id | min_complaints | window_days 
+----------+----------------+-------------
+      128 |              3 |          60
+
+UPDATE 1
+-- U2. Owner updates the odometer reading
+ garage_id |  nickname   | odometer 
+-----------+-------------+----------
+        52 | Demo Escape |    86250
+
+UPDATE 1
+-- U3. Analyst upgrades the annotation label; trigger refreshes updated_at
+SET
+ pg_sleep 
+----------
+ 
+
+ annotation_id |      label       |     created_at      |     updated_at      
+---------------+------------------+---------------------+---------------------
+           151 | possible_pattern | 2026-11-08 18:15:56 | 2026-11-08 18:15:57
+
+UPDATE 1
+-- U4. Invalid update: a vehicle owner (not an analyst) tries to take over the annotation.
+--     Rejected by trigger trg_annotation_role.
+psql:sql/04_crud_demo.sql:105: ERROR:  user 41 has role owner, only analyst/admin may annotate complaints
+CONTEXT:  PL/pgSQL function fn_annotation_role_check() line 6 at RAISE
+
+=================== DELETE ===================
+-- D1. Analyst removes the annotation
+ annotation_id |      label       
+---------------+------------------
+           151 | possible_pattern
+
+DELETE 1
+-- D2. Owner removes the vehicle from the garage; its alert rules cascade-delete
+ garage_rows_before | alert_rows_before 
+--------------------+-------------------
+                  1 |                 2
+
+SET
+ garage_id |  nickname   
+-----------+-------------
+        52 | Demo Escape
+
+DELETE 1
+ garage_rows_after | alert_rows_after 
+-------------------+------------------
+                 0 |                0
+
+-- D3. Invalid delete: removing a vehicle variant that complaints still reference (FK RESTRICT)
+psql:sql/04_crud_demo.sql:122: ERROR:  update or delete on table "vehicle_variants" violates foreign key constraint "complaints_variant_id_fkey" on table "complaints"
+DETAIL:  Key (variant_id)=(12274) is still referenced from table "complaints".
+-- D4. Account deletion removes the demo users (and anything they still own)
+SET
+ user_id |          email           
+---------+--------------------------
+      41 | demo.owner@example.com
+      42 | demo.analyst@example.com
+
+DELETE 2
+
+================= AUDIT TRAIL ================
+-- Every change above was written to audit_log by trigger fn_audit()
+ audit_id |   table_name    | operation | row_pk |        changed_by        |                                                                                                              changed_fields                                                                                                              
+----------+-----------------+-----------+--------+--------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      420 | users           | INSERT    | 41     | crud_demo                | 
+      421 | users           | INSERT    | 42     | crud_demo                | 
+      422 | garage_vehicles | INSERT    | 52     | crud_demo                | 
+      423 | alert_rules     | INSERT    | 128    | crud_demo                | 
+      424 | alert_rules     | INSERT    | 129    | crud_demo                | 
+      425 | annotations     | INSERT    | 151    | demo.analyst@example.com | 
+      426 | alert_rules     | UPDATE    | 128    | demo.owner@example.com   | window_days: 30 -> 60; min_complaints: 5 -> 3
+      427 | garage_vehicles | UPDATE    | 52     | demo.owner@example.com   | odometer: 84000 -> 86250
+      428 | annotations     | UPDATE    | 151    | demo.analyst@example.com | note: Stalling at highway speed - compare with recent PTU recalls -> Stalling at highway speed - compare with recent PTU recalls | escalated: compare with similar narratives from last 60 days; label: needs_review -> possible_pattern
+      429 | annotations     | DELETE    | 151    | demo.analyst@example.com | 
+      430 | garage_vehicles | DELETE    | 52     | demo.owner@example.com   | 
+      431 | alert_rules     | DELETE    | 129    | demo.owner@example.com   | 
+      432 | alert_rules     | DELETE    | 128    | demo.owner@example.com   | 
+      433 | users           | DELETE    | 41     | crud_demo                | 
+      434 | users           | DELETE    | 42     | crud_demo                | 
+

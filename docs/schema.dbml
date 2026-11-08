@@ -1,0 +1,284 @@
+// DefectRadar - Milestone 2 implemented schema (PostgreSQL, schema "dr")
+// Paste into https://dbdiagram.io to render.
+// Source of truth: sql/01_schema.sql
+
+Project DefectRadar {
+  database_type: 'PostgreSQL'
+  Note: 'Vehicle safety defect early-warning database built from NHTSA ODI flat files'
+}
+
+// ===================== Reference data =====================
+
+Table manufacturers [headercolor: #1F3A68] {
+  manufacturer_id integer [pk, increment]
+  name varchar(100) [not null, unique, note: 'upper-case, trimmed']
+}
+
+Table makes [headercolor: #1F3A68] {
+  make_id integer [pk, increment]
+  manufacturer_id integer [not null, ref: > manufacturers.manufacturer_id]
+  name varchar(50) [not null, unique]
+}
+
+Table models [headercolor: #1F3A68] {
+  model_id integer [pk, increment]
+  make_id integer [not null, ref: > makes.make_id]
+  name varchar(256) [not null]
+  indexes {
+    (make_id, name) [unique]
+  }
+}
+
+Table vehicle_variants [headercolor: #1F3A68] {
+  variant_id integer [pk, increment]
+  model_id integer [not null, ref: > models.model_id]
+  model_year smallint [note: 'CHECK 1949-2030; NULL = unknown (raw 9999)']
+  indexes {
+    (model_id, model_year) [unique, name: 'uq_variant', note: 'UNIQUE NULLS NOT DISTINCT']
+  }
+}
+
+Table component_groups [headercolor: #1F3A68] {
+  group_id integer [pk, increment]
+  name varchar(128) [not null, unique, note: 'e.g. SERVICE BRAKES, HYDRAULIC']
+  category varchar(64) [not null, note: 'merged synonym, e.g. SERVICE BRAKES']
+}
+
+Table components [headercolor: #1F3A68] {
+  component_id integer [pk, increment]
+  group_id integer [not null, ref: > component_groups.group_id]
+  name varchar(256) [not null, unique, note: 'full path, e.g. POWER TRAIN:DRIVELINE:DRIVESHAFT']
+}
+
+Table us_states [headercolor: #1F3A68] {
+  state_code char(2) [pk]
+  state_name varchar(60) [not null, unique]
+}
+
+Table investigation_types [headercolor: #1F3A68] {
+  type_code char(2) [pk, note: 'PE, EA, DP, RQ, AQ, EQ, RP, IR']
+  description varchar(60) [not null]
+}
+
+// ===================== Complaints =====================
+
+Table complaints [headercolor: #2E7D4F] {
+  odino bigint [pk, note: 'NHTSA reference number']
+  variant_id integer [not null, ref: > vehicle_variants.variant_id]
+  received_date date [not null]
+  fail_date date [note: 'CHECK fail_date <= received_date AND >= 1949-01-01']
+  crash boolean [not null, default: false]
+  fire boolean [not null, default: false]
+  injured smallint [not null, default: 0, note: 'CHECK 0-99']
+  deaths smallint [not null, default: 0, note: 'CHECK 0-99']
+  police_report boolean
+  medical_attention boolean
+  towed boolean
+  miles integer [note: 'CHECK 1-1,500,000']
+  vehicle_speed smallint [note: 'CHECK 0-200']
+  consumer_state char(2) [ref: > us_states.state_code]
+  incident_state char(2) [ref: > us_states.state_code]
+  complaint_source varchar(4) [not null, note: 'CHECK in NHTSA source codes (IVOQ, EVOQ, ...)']
+  description text [not null, note: 'owner narrative, PII redacted']
+  search_vector tsvector [note: 'generated: to_tsvector(description); GIN index']
+  indexes {
+    (variant_id, received_date)
+    received_date
+    search_vector [type: gin]
+  }
+}
+
+Table complaint_components [headercolor: #2E7D4F] {
+  odino bigint [not null, ref: > complaints.odino]
+  component_id integer [not null, ref: > components.component_id]
+  indexes {
+    (odino, component_id) [pk]
+  }
+}
+
+// ===================== Recalls & investigations =====================
+
+Table recalls [headercolor: #A33A3A] {
+  campaign_no varchar(12) [pk, note: 'CHECK ^[0-9]{2}V[0-9A-Z]{6}$']
+  manufacturer_id integer [not null, ref: > manufacturers.manufacturer_id, note: 'Part 573 filer']
+  mfr_campaign_no varchar(20)
+  report_received_date date [not null]
+  owner_notify_date date
+  mfg_begin_date date
+  mfg_end_date date [note: 'CHECK end >= begin']
+  potentially_affected integer [note: 'CHECK >= 0']
+  influenced_by varchar(4) [note: 'MFR / ODI / OVSC']
+  fmvss varchar(3)
+  defect_summary text
+  consequence_summary text
+  corrective_action text
+  notes text
+  do_not_drive boolean [not null, default: false]
+  park_outside boolean [not null, default: false]
+}
+
+Table recall_vehicles [headercolor: #A33A3A] {
+  campaign_no varchar(12) [not null, ref: > recalls.campaign_no]
+  variant_id integer [not null, ref: > vehicle_variants.variant_id]
+  component_id integer [not null, ref: > components.component_id]
+  indexes {
+    (campaign_no, variant_id, component_id) [pk]
+  }
+}
+
+Table investigations [headercolor: #A33A3A] {
+  action_no varchar(10) [pk, note: 'CHECK ^[A-Z]{2}[0-9]{5}$; prefix = type_code']
+  type_code char(2) [not null, ref: > investigation_types.type_code]
+  manufacturer_id integer [ref: > manufacturers.manufacturer_id]
+  open_date date [not null]
+  close_date date [note: 'CHECK close_date >= open_date']
+  subject varchar(200) [not null]
+  summary text
+}
+
+Table investigation_vehicles [headercolor: #A33A3A] {
+  action_no varchar(10) [not null, ref: > investigations.action_no]
+  variant_id integer [not null, ref: > vehicle_variants.variant_id]
+  component_id integer [not null, ref: > components.component_id]
+  indexes {
+    (action_no, variant_id, component_id) [pk]
+  }
+}
+
+Table investigation_recalls [headercolor: #A33A3A] {
+  action_no varchar(10) [not null, ref: > investigations.action_no]
+  campaign_no varchar(12) [not null, ref: > recalls.campaign_no]
+  indexes {
+    (action_no, campaign_no) [pk]
+  }
+  Note: 'one investigation can lead to many recalls (up to 8 observed)'
+}
+
+// ===================== Application (user-owned) =====================
+
+Table users [headercolor: #B8860B] {
+  user_id integer [pk, increment]
+  email varchar(254) [not null, note: 'unique on lower(email); CHECK e-mail format']
+  display_name varchar(80) [not null]
+  role varchar(10) [not null, default: 'owner', note: 'owner / buyer / analyst / admin']
+  home_state char(2) [ref: > us_states.state_code]
+  is_synthetic boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table garage_vehicles [headercolor: #B8860B] {
+  garage_id integer [pk, increment]
+  user_id integer [not null, ref: > users.user_id]
+  variant_id integer [not null, ref: > vehicle_variants.variant_id]
+  nickname varchar(40) [not null]
+  purchase_date date
+  odometer integer [note: 'CHECK 0-1,500,000']
+  added_at timestamptz [not null, default: `now()`]
+  indexes {
+    (user_id, nickname) [unique]
+  }
+  Note: 'trigger: max 10 vehicles per user'
+}
+
+Table alert_rules [headercolor: #B8860B] {
+  alert_id integer [pk, increment]
+  garage_id integer [not null, ref: > garage_vehicles.garage_id]
+  group_id integer [ref: > component_groups.group_id, note: 'NULL = any component']
+  min_complaints integer [not null, default: 5, note: 'CHECK > 0']
+  window_days integer [not null, default: 30, note: 'CHECK 7-365']
+  severe_only boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (garage_id, group_id, severe_only) [unique, note: 'NULLS NOT DISTINCT']
+  }
+}
+
+Table annotations [headercolor: #B8860B] {
+  annotation_id integer [pk, increment]
+  odino bigint [not null, ref: > complaints.odino]
+  user_id integer [not null, ref: > users.user_id]
+  label varchar(30) [not null, note: 'needs_review / possible_pattern / verified_pattern / duplicate / not_safety_related']
+  note text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  indexes {
+    (odino, user_id, label) [unique]
+  }
+  Note: 'trigger: only analyst/admin users may annotate'
+}
+
+// ===================== System / analytics =====================
+
+Table audit_log [headercolor: #5F6368] {
+  audit_id bigint [pk, increment]
+  table_name text [not null]
+  operation char(6) [not null, note: 'INSERT / UPDATE / DELETE']
+  row_pk text [not null]
+  old_row jsonb
+  new_row jsonb
+  changed_by text [not null]
+  changed_at timestamptz [not null, default: `now()`]
+  Note: 'written by trigger fn_audit() on users, garage_vehicles, alert_rules, annotations'
+}
+
+Table load_issues [headercolor: #5F6368] {
+  issue_id bigint [pk, increment]
+  source_file text [not null]
+  source_key text [not null]
+  field_name text [not null]
+  raw_value text
+  action text [not null]
+  logged_at timestamptz [not null, default: `now()`]
+}
+
+Table mv_monthly_complaints [headercolor: #5F6368] {
+  month date
+  variant_id integer [ref: > vehicle_variants.variant_id]
+  group_id integer [ref: > component_groups.group_id]
+  complaints bigint
+  crashes bigint
+  fires bigint
+  injury_complaints bigint
+  fatal_complaints bigint
+  Note: 'MATERIALIZED VIEW - monthly analytics fact; unique (variant_id, group_id, month)'
+}
+
+// ===================== Groups =====================
+
+TableGroup reference [color: #1F3A68] {
+  manufacturers
+  makes
+  models
+  vehicle_variants
+  component_groups
+  components
+  us_states
+  investigation_types
+}
+
+TableGroup complaint_data [color: #2E7D4F] {
+  complaints
+  complaint_components
+}
+
+TableGroup recalls_investigations [color: #A33A3A] {
+  recalls
+  recall_vehicles
+  investigations
+  investigation_vehicles
+  investigation_recalls
+}
+
+TableGroup application [color: #B8860B] {
+  users
+  garage_vehicles
+  alert_rules
+  annotations
+}
+
+TableGroup system [color: #5F6368] {
+  audit_log
+  load_issues
+  mv_monthly_complaints
+}
