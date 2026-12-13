@@ -43,7 +43,13 @@ def connect(dbname: str | None = None):
 def ensure_database() -> None:
     """Create the target database if it does not exist yet."""
     name = db_name()
-    conn = psycopg2.connect(dbname="postgres")
+    try:
+        conn = psycopg2.connect(dbname="postgres")
+    except psycopg2.OperationalError:
+        # Hosted services (e.g. Neon, Supabase) may not expose a "postgres" database;
+        # there the target database is created in the provider's console instead.
+        print(f"could not open the 'postgres' database; assuming '{name}' already exists")
+        return
     conn.autocommit = True
     with conn.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,))

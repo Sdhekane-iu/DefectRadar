@@ -1,0 +1,53 @@
+Chart 1, complaints per category over the whole period:
+category
+ENGINE                    38264
+ELECTRICAL SYSTEM         28738
+POWER TRAIN               24310
+SERVICE BRAKES            12978
+FUEL/PROPULSION SYSTEM    12403
+STEERING                  10713
+
+Chart 2, 2017 FORD ESCAPE:
+    component_category  complaints  pct_of_complaints  crash_or_fire  injury_complaints  recalls latest_recall  investigations
+                ENGINE         788               74.7              3                  1        0          None               0
+           POWER TRAIN         100                9.5              1                  0        1    2022-06-10               0
+      UNKNOWN OR OTHER          36                3.4              2                  1        0          None               0
+     ELECTRICAL SYSTEM          35                3.3              0                  0        1    2016-08-24               0
+FUEL/PROPULSION SYSTEM          31                2.9              0                  0        0          None               0
+        SERVICE BRAKES          12                1.1              0                  0        0          None               0
+     EXTERIOR LIGHTING          10                0.9              0                  0        0          None               0
+             STRUCTURE           6                0.6              0                  0        0          None               0
+              STEERING           6                0.6              1                  0        0          None               0
+            VISIBILITY           5                0.5              0                  0        2    2026-06-09               0
+ VEHICLE SPEED CONTROL           5                0.5              0                  0        0          None               0
+             EQUIPMENT           3                0.3              0                  0        1    2026-01-15               0
+
+Chart 3, top spikes:
+     make          model  model_year     component_category  recent_3m  recent_avg_month  baseline_avg_month  spike_ratio
+    HONDA        ODYSSEY        2026                 ENGINE         22               7.3                 0.7          7.3
+    HONDA        ODYSSEY        2026      ELECTRICAL SYSTEM         18               6.0                 0.8          6.0
+    HONDA      RIDGELINE        2024                 ENGINE         18               6.0                 0.2          6.0
+     JEEP GRAND CHEROKEE        2026                 ENGINE         17               5.7                 0.8          5.7
+    HONDA          PILOT        2022                 ENGINE         16               5.3                 1.0          5.3
+    HONDA      RIDGELINE        2024      ELECTRICAL SYSTEM         15               5.0                 0.8          5.0
+     JEEP       WRANGLER        2023 FUEL/PROPULSION SYSTEM         24               8.0                 1.7          4.8
+      GMC          YUKON        2026                 ENGINE         24               8.0                 1.8          4.4
+    HONDA      RIDGELINE        2025      ELECTRICAL SYSTEM         15               5.0                 1.2          4.3
+    TESLA        MODEL 3        2018             SUSPENSION         24               8.0                 2.0          4.0
+     FORD           EDGE        2016                 ENGINE         34              11.3                 3.0          3.8
+CHEVROLET SILVERADO 1500        2026      ELECTRICAL SYSTEM         17               5.7                 1.5          3.8
+
+Chart 4, recall lag:
+campaign_no report_received_date               filed_by component_category  complaints_60d_before  potentially_affected
+  25V274000           2025-04-24    GENERAL MOTORS, LLC             ENGINE                    534                597571
+  25V741000           2025-10-30 CHRYSLER (FCA US, LLC)  ELECTRICAL SYSTEM                    285                320068
+  26V237000           2026-04-14     FORD MOTOR COMPANY        POWER TRAIN                     99               1392935
+  26V068000           2026-02-05  HYUNDAI MOTOR AMERICA  ELECTRICAL SYSTEM                     73                    27
+  26V083000           2026-02-12    GENERAL MOTORS, LLC        POWER TRAIN                     71                  1055
+  26V402000           2026-06-24     FORD MOTOR COMPANY        POWER TRAIN                     70                741195
+  25V347000           2025-05-23     FORD MOTOR COMPANY          STRUCTURE                     64                492145
+  26V225000           2026-04-09 CHRYSLER (FCA US, LLC)  ELECTRICAL SYSTEM                     64                 65348
+  26V104000           2026-02-20     FORD MOTOR COMPANY  EXTERIOR LIGHTING                     63               4381878
+  25V298000           2025-05-08 CHRYSLER (FCA US, LLC)  ELECTRICAL SYSTEM                     61                    71
+  25V158000           2025-03-14     FORD MOTOR COMPANY  ELECTRICAL SYSTEM                     54                 48041
+  26V375000           2026-06-09     FORD MOTOR COMPANY        POWER TRAIN                     54                 10742

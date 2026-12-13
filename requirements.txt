@@ -1,3 +1,4 @@
 pandas>=2.2
 psycopg2-binary>=2.9
-matplotlib>=3.8      # only for docs/make_erd.py
+matplotlib>=3.8      # docs/make_erd.py and scripts/make_charts.py
+streamlit>=1.50      # web app (app/streamlit_app.py); also installs altair
