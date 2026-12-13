@@ -1,10 +1,4 @@
-"""Database connection helper for DefectRadar scripts.
-
-Connection settings come from the standard PostgreSQL environment variables
-(PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE). If a .env file exists in the
-project root, its KEY=VALUE lines are loaded first (real environment variables win).
-No credentials are stored in code.
-"""
+"""Connection helper for the scripts; settings come from .env or PG* variables."""
 import os
 from pathlib import Path
 
@@ -56,8 +50,7 @@ def ensure_database() -> None:
     try:
         conn = psycopg2.connect(dbname="postgres")
     except psycopg2.OperationalError:
-        # Hosted services (e.g. Neon, Supabase) may not expose a "postgres" database;
-        # there the target database is created in the provider's console instead.
+        # Hosted services (Neon, Supabase) may not expose a "postgres" database.
         print(f"could not open the 'postgres' database; assuming '{name}' already exists")
         return
     conn.autocommit = True

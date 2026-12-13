@@ -1,17 +1,6 @@
-"""SQL used by the DefectRadar app and by scripts/make_charts.py.
+"""All SQL used by the app and scripts/make_charts.py, with named %(param)s placeholders."""
 
-All statements run against schema dr (search_path is set on the connection).
-Parameters use psycopg2 named placeholders: %(name)s. Values are always passed
-as parameters, never formatted into the SQL text. A literal percent sign must
-be written as %% in these strings.
-
-Q1-Q8 are the application queries from sql/05_queries.sql, adapted to take a
-vehicle_variant id instead of psql variables.
-"""
-
-# ---------------------------------------------------------------------------
-# Reference lists (for pickers)
-# ---------------------------------------------------------------------------
+# --- Reference lists (for pickers) ---
 MAKES_WITH_COMPLAINTS = """
 SELECT mk.name AS make
 FROM makes mk
@@ -55,9 +44,7 @@ FROM users
 ORDER BY CASE role WHEN 'owner' THEN 1 WHEN 'buyer' THEN 2 WHEN 'analyst' THEN 3 ELSE 4 END, user_id
 """
 
-# ---------------------------------------------------------------------------
-# Overview
-# ---------------------------------------------------------------------------
+# --- Overview ---
 OVERVIEW_KPIS = """
 SELECT (SELECT count(*) FROM complaints)                                          AS complaints,
        (SELECT count(*) FROM complaints WHERE crash OR fire OR injured > 0 OR deaths > 0) AS severe_complaints,
@@ -94,9 +81,7 @@ ORDER BY complaints DESC
 LIMIT %(limit)s
 """
 
-# ---------------------------------------------------------------------------
-# Vehicle lookup
-# ---------------------------------------------------------------------------
+# --- Vehicle lookup ---
 VEHICLE_SUMMARY = """
 SELECT (SELECT count(*) FROM complaints c WHERE c.variant_id = %(variant_id)s) AS complaints,
        (SELECT count(*) FROM complaints c WHERE c.variant_id = %(variant_id)s
@@ -242,11 +227,7 @@ WHERE mk.name = %(make)s AND mo.name = %(model)s
 GROUP BY vv.model_year, g.category
 """
 
-# ---------------------------------------------------------------------------
-# Complaint search (Q4 generalised): full-text search on the GIN-indexed
-# search_vector. websearch_to_tsquery accepts what users type, e.g.
-#   "loss of power" highway -recall
-# ---------------------------------------------------------------------------
+# --- Complaint search (Q4): full-text search on the GIN-indexed search_vector ---
 _SEARCH_FILTERS = """
 WHERE c.search_vector @@ q
   AND (%(make)s::text     IS NULL OR v.make = %(make)s)
@@ -299,9 +280,7 @@ WHERE c.odino = %(odino)s
 
 COMPLAINT_DATE_RANGE = "SELECT min(received_date) AS first, max(received_date) AS last FROM complaints"
 
-# ---------------------------------------------------------------------------
-# Garage (CRUD on garage_vehicles and alert_rules)
-# ---------------------------------------------------------------------------
+# --- Garage (CRUD on garage_vehicles and alert_rules) ---
 GARAGE_FOR_USER = """
 SELECT d.garage_id, d.nickname, d.make, d.model, d.model_year,
        gv.odometer, gv.purchase_date,
@@ -382,9 +361,7 @@ WHERE a.alert_id = %(alert_id)s AND gv.garage_id = a.garage_id AND gv.user_id = 
 RETURNING a.alert_id
 """
 
-# ---------------------------------------------------------------------------
-# Analyst workbench
-# ---------------------------------------------------------------------------
+# --- Analyst workbench ---
 # Q2. Early-warning spikes: last 3 complete months vs the 6 months before.
 SPIKES = """
 WITH bounds AS (
@@ -529,9 +506,7 @@ DELETE FROM annotations WHERE annotation_id = %(annotation_id)s
 RETURNING annotation_id, odino, label
 """
 
-# ---------------------------------------------------------------------------
-# Admin: users (CRUD), audit trail, load issues
-# ---------------------------------------------------------------------------
+# --- Admin: users (CRUD), audit trail, load issues ---
 USERS = """
 SELECT u.user_id, u.email, u.display_name, u.role, u.home_state, u.is_synthetic,
        u.created_at,
@@ -603,11 +578,7 @@ UNION ALL SELECT 'audit_log', count(*) FROM audit_log
 UNION ALL SELECT 'load_issues', count(*) FROM load_issues
 """
 
-# ---------------------------------------------------------------------------
-# Live integrity checks: (label, sql, params, should_succeed).
-# They run in one transaction that is always rolled back (see
-# database.run_rejection_checks). The fixture user is created first.
-# ---------------------------------------------------------------------------
+# --- Live integrity checks (label, sql, params, should_succeed), always rolled back ---
 _FIXTURE_USER = "integrity.fixture@example.com"
 _VID = "(SELECT min(variant_id) FROM complaints)"
 _ODINO = "(SELECT min(odino) FROM complaints)"

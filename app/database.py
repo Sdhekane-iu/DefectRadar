@@ -1,18 +1,4 @@
-"""Database access layer for the DefectRadar Streamlit app.
-
-Connection settings, first match wins:
-  1. a [postgres] section in Streamlit secrets (.streamlit/secrets.toml or the
-     hosting platform's secrets settings), used when the app is deployed. It
-     holds either url = "postgresql://..." or host/port/user/password/dbname;
-  2. DATABASE_URL, then the standard PG* environment variables, with the
-     project's .env file loaded first (the same convention as scripts/db.py).
-No credentials are stored in code.
-
-Every read runs in its own short transaction. Every write runs in ONE
-transaction that first sets app.actor, so the audit trigger fn_audit()
-records who made the change. Errors are rolled back and turned into a short
-message that names the constraint or trigger that rejected the write.
-"""
+"""Database access for the app: pooled connections, reads, audited writes, readable errors."""
 from __future__ import annotations
 
 import os
@@ -97,8 +83,7 @@ def connection():
         p.putconn(conn, close=broken or bool(conn.closed))
 
 
-# Set per transaction (not per session) so it also works through a transaction-mode
-# connection pooler such as Neon's or Supabase's.
+# Set per transaction so it also works through a connection pooler (Neon, Supabase).
 _TX_SETUP = "SET LOCAL search_path TO dr, public; SET LOCAL statement_timeout = 60000"
 
 
@@ -135,11 +120,7 @@ def scalar(sql: str, params: dict | tuple | None = None):
 
 
 def execute(sql: str, params: dict | tuple | None = None, *, actor: str) -> pd.DataFrame | int:
-    """Run one write statement in its own transaction, as `actor` (for the audit log).
-
-    Returns the RETURNING rows as a DataFrame, or the affected row count.
-    Any error rolls back the whole transaction and is re-raised.
-    """
+    """Run one write in its own transaction as `actor` (recorded by the audit trigger)."""
     with connection() as conn:
         try:
             with conn.cursor() as cur:
@@ -154,9 +135,7 @@ def execute(sql: str, params: dict | tuple | None = None, *, actor: str) -> pd.D
             raise
 
 
-# ---------------------------------------------------------------------------
-# Readable error messages
-# ---------------------------------------------------------------------------
+# --- Readable error messages ---
 SQLSTATE_LABELS = {
     "23514": "Rejected by a database rule (CHECK constraint or trigger)",
     "23505": "Rejected: this would create a duplicate",
@@ -185,11 +164,7 @@ def explain_error(exc: Exception) -> str:
 
 
 def run_rejection_checks(cases: list[tuple[str, str, dict | None, bool]]) -> pd.DataFrame:
-    """Try each write inside ONE transaction that is always rolled back.
-
-    cases: (label, sql, params, should_succeed). Each case runs under its own
-    SAVEPOINT so one rejection does not abort the others. Nothing is kept.
-    """
+    """Try each write under a savepoint in one transaction that is always rolled back."""
     rows = []
     with connection() as conn:
         try:

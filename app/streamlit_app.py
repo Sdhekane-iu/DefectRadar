@@ -1,20 +1,4 @@
-"""DefectRadar web app (Streamlit + PostgreSQL).
-
-Run from the repository root:
-    streamlit run app/streamlit_app.py
-
-Pages
-  Overview            nationwide KPIs and charts
-  Vehicle lookup      risk profile, monthly trend, recalls, investigations (Read)
-  Complaint search    full-text search over complaint narratives (Read/Search)
-  My garage           saved vehicles and alert rules (Create/Read/Update/Delete)
-  Analyst workbench   early-warning queries + complaint annotations (CRUD)
-  Admin & integrity   users (CRUD), audit trail, live constraint checks, load issues
-
-The "Acting as" user in the sidebar is written to the audit log for every change
-(SET app.actor). Business rules live in the database (CHECK constraints, foreign
-keys, triggers); the app shows the database's message when it rejects a write.
-"""
+"""DefectRadar web app: Streamlit pages on top of the PostgreSQL `dr` schema."""
 from __future__ import annotations
 
 import re
@@ -33,9 +17,7 @@ LABELS = ["needs_review", "possible_pattern", "verified_pattern", "duplicate", "
 ROLES = ["owner", "buyer", "analyst", "admin"]
 
 
-# ---------------------------------------------------------------------------
-# helpers
-# ---------------------------------------------------------------------------
+# --- helpers ---
 @st.cache_data(ttl=600, show_spinner=False)
 def cached(sql: str, params: dict | None = None) -> pd.DataFrame:
     """Cache read-only results that do not change while the app runs."""
@@ -99,9 +81,7 @@ def table(df: pd.DataFrame, **kwargs) -> None:
     st.dataframe(df, hide_index=True, width="stretch", **kwargs)
 
 
-# ---------------------------------------------------------------------------
-# acting user (sidebar)
-# ---------------------------------------------------------------------------
+# --- acting user (sidebar) ---
 def load_users() -> pd.DataFrame:
     return db.query(q.USERS_FOR_PICKER)
 
@@ -139,9 +119,7 @@ def sidebar() -> str:
     return page
 
 
-# ---------------------------------------------------------------------------
-# shared widgets
-# ---------------------------------------------------------------------------
+# --- shared widgets ---
 def vehicle_picker(key: str, default=("FORD", "ESCAPE", 2017)) -> dict | None:
     """Make -> model -> year pickers that only offer vehicles with complaints."""
     c1, c2, c3 = st.columns([2, 3, 1])
@@ -183,8 +161,7 @@ def add_to_garage_form(vehicle: dict, key: str) -> None:
 
 def line_chart(df: pd.DataFrame, x: str, y: str, color: str, title: str, height: int = 340,
                rules: pd.DataFrame | None = None):
-    """Line chart over months. `rules` (campaign_no, report_received_date, ...) adds a dashed
-    vertical line for each recall filed inside the charted period."""
+    """Monthly line chart; `rules` adds a dashed line for each recall date."""
     data = df.copy()
     data[x] = pd.to_datetime(data[x])
     chart = (alt.Chart(data, title=title)
@@ -260,9 +237,7 @@ def hbar(df: pd.DataFrame, label: str, value: str, title: str, color: str | None
     st.altair_chart(chart, width="stretch")
 
 
-# ---------------------------------------------------------------------------
-# pages
-# ---------------------------------------------------------------------------
+# --- pages ---
 def page_overview():
     st.title("DefectRadar")
     st.markdown("Owner complaints to NHTSA often pile up **months before** an official recall. "

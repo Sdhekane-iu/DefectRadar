@@ -1,16 +1,4 @@
-"""Make the report charts from database queries and save them to outputs/.
-
-Usage (from the repository root, after load_data.py):
-    python scripts/make_charts.py
-    python scripts/make_charts.py --make HONDA --model ACCORD --year 2018
-
-Charts (each one is the result of a query in app/queries.py):
-  chart_1_national_trend.png    complaints per month, six largest component categories
-  chart_2_vehicle_profile.png   one vehicle: complaints per category, coloured by recall status (Q1)
-  chart_3_spikes.png            early-warning spikes, last 3 months vs 6-month baseline (Q2)
-  chart_4_recall_lag.png        complaints in the 60 days before recent recalls (Q6)
-A plain-text summary of the numbers behind them goes to outputs/charts_summary.txt.
-"""
+"""Save report charts built from database queries to outputs/."""
 import argparse
 import sys
 from datetime import date
