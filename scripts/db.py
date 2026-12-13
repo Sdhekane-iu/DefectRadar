@@ -35,13 +35,23 @@ def db_name() -> str:
     return os.environ["PGDATABASE"]
 
 
+def database_url() -> str | None:
+    """A full connection string (e.g. from Neon) in DATABASE_URL takes precedence over PG* variables."""
+    return os.environ.get("DATABASE_URL") or None
+
+
 def connect(dbname: str | None = None):
-    """Connect using PG* environment variables (libpq reads them automatically)."""
+    """Connect using DATABASE_URL if set, otherwise the PG* environment variables."""
+    if database_url() and dbname is None:
+        return psycopg2.connect(database_url())
     return psycopg2.connect(dbname=dbname or db_name())
 
 
 def ensure_database() -> None:
     """Create the target database if it does not exist yet."""
+    if database_url():
+        print("using DATABASE_URL; the database must already exist")
+        return
     name = db_name()
     try:
         conn = psycopg2.connect(dbname="postgres")

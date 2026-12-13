@@ -2,9 +2,10 @@
 
 Connection settings, first match wins:
   1. a [postgres] section in Streamlit secrets (.streamlit/secrets.toml or the
-     hosting platform's secrets settings), used when the app is deployed;
-  2. the standard PG* environment variables, with the project's .env file
-     loaded first (the same convention as scripts/db.py).
+     hosting platform's secrets settings), used when the app is deployed. It
+     holds either url = "postgresql://..." or host/port/user/password/dbname;
+  2. DATABASE_URL, then the standard PG* environment variables, with the
+     project's .env file loaded first (the same convention as scripts/db.py).
 No credentials are stored in code.
 
 Every read runs in its own short transaction. Every write runs in ONE
@@ -49,10 +50,13 @@ def connection_params() -> dict:
     try:
         import streamlit as st
         if "postgres" in st.secrets:
-            return dict(st.secrets["postgres"])
+            section = dict(st.secrets["postgres"])
+            return {"dsn": section["url"]} if "url" in section else section
     except Exception:  # no secrets file, or not running under Streamlit
         pass
     _load_env_file()
+    if os.environ.get("DATABASE_URL"):
+        return {"dsn": os.environ["DATABASE_URL"]}
     # libpq reads PGHOST, PGPORT, PGUSER, PGPASSWORD itself
     return {"dbname": os.environ.get("PGDATABASE", "defectradar")}
 
@@ -63,10 +67,8 @@ _POOL: pool.ThreadedConnectionPool | None = None
 def get_pool() -> pool.ThreadedConnectionPool:
     global _POOL
     if _POOL is None or _POOL.closed:
-        _POOL = pool.ThreadedConnectionPool(
-            1, 8, **connection_params(),
-            options="-c search_path=dr,public -c statement_timeout=60000",
-            application_name="defectradar_app")
+        _POOL = pool.ThreadedConnectionPool(1, 8, **connection_params(),
+                                            application_name="defectradar_app")
     return _POOL
 
 
@@ -95,6 +97,11 @@ def connection():
         p.putconn(conn, close=broken or bool(conn.closed))
 
 
+# Set per transaction (not per session) so it also works through a transaction-mode
+# connection pooler such as Neon's or Supabase's.
+_TX_SETUP = "SET LOCAL search_path TO dr, public; SET LOCAL statement_timeout = 60000"
+
+
 def _to_frame(cur) -> pd.DataFrame:
     cols = [d.name for d in cur.description]
     df = pd.DataFrame(cur.fetchall(), columns=cols)
@@ -111,6 +118,7 @@ def query(sql: str, params: dict | tuple | None = None) -> pd.DataFrame:
     with connection() as conn:
         try:
             with conn.cursor() as cur:
+                cur.execute(_TX_SETUP)
                 cur.execute(sql, params)
                 df = _to_frame(cur)
         finally:
@@ -135,6 +143,7 @@ def execute(sql: str, params: dict | tuple | None = None, *, actor: str) -> pd.D
     with connection() as conn:
         try:
             with conn.cursor() as cur:
+                cur.execute(_TX_SETUP)
                 cur.execute("SELECT set_config('app.actor', %s, true)", (actor,))
                 cur.execute(sql, params)
                 result = _to_frame(cur) if cur.description else cur.rowcount
@@ -185,6 +194,7 @@ def run_rejection_checks(cases: list[tuple[str, str, dict | None, bool]]) -> pd.
     with connection() as conn:
         try:
             with conn.cursor() as cur:
+                cur.execute(_TX_SETUP)
                 cur.execute("SELECT set_config('app.actor', 'integrity_check', true)")
                 for label, sql, params, should_succeed in cases:
                     cur.execute("SAVEPOINT sp")

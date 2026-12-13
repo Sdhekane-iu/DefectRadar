@@ -144,9 +144,9 @@ Our run used files downloaded on 2026-11-08, with complaints received 2025-01-01
 The app reads its connection from Streamlit secrets when they exist, otherwise from `.env`/PG* variables.
 
 1. **Database.** Create a hosted PostgreSQL 15+ database, for example on the free plan of Neon (0.5 GB) or Supabase (500 MB). The loaded database is about 330 MB.
-2. **Load it from your computer.** Temporarily point `.env` at the hosted database (host, user, password, database name, plus `PGSSLMODE=require`) and run `python scripts/load_data.py`. Switch `.env` back to localhost afterwards.
+2. **Load it from your computer.** Add the provider's connection string to `.env` as `DATABASE_URL=postgresql://...` and run `python scripts/load_data.py`. Then comment out the `DATABASE_URL` line so local work uses localhost again.
 3. **App.** On https://share.streamlit.io create an app from this repository: branch `main`, main file `app/streamlit_app.py`.
-4. **Secrets.** In the app's *Advanced settings → Secrets*, paste the `[postgres]` block from `.streamlit/secrets.toml.example` with the hosted database's real values. Never commit real values.
+4. **Secrets.** In the app's *Advanced settings → Secrets*, paste a `[postgres]` block (see `.streamlit/secrets.toml.example`), e.g. `[postgres]` followed by `url = "postgresql://..."`. Never commit real values.
 5. Put the app's URL in the table at the top of this README.
 
 ## Data sources and scope
