@@ -65,26 +65,43 @@ def reset_pool() -> None:
     _POOL = None
 
 
+# Set per transaction so it also works through a connection pooler (Neon, Supabase).
+_TX_SETUP = "SET LOCAL search_path TO dr, public; SET LOCAL statement_timeout = 60000"
+_CONN_ERRORS = (psycopg2.OperationalError, psycopg2.InterfaceError)
+
+
 @contextmanager
 def connection():
-    """Borrow a pooled connection; broken connections are discarded, not reused."""
+    """Borrow a live pooled connection with a transaction already set up; dead ones are dropped."""
     p = get_pool()
-    conn = p.getconn()
-    if conn.closed:
-        p.putconn(conn, close=True)
-        conn = p.getconn()
+    for _ in range(p.maxconn + 1):
+        conn = p.getconn()  # a failure to open a new connection is raised as is
+        try:
+            if conn.closed:
+                raise psycopg2.InterfaceError("connection already closed")
+            with conn.cursor() as cur:
+                cur.execute(_TX_SETUP)  # also detects connections the server dropped while idle
+            break
+        except _CONN_ERRORS:
+            p.putconn(conn, close=True)  # e.g. Neon suspended after idling; try the next one
+    else:
+        raise psycopg2.OperationalError("no live database connection available")
     broken = False
     try:
         yield conn
-    except (psycopg2.OperationalError, psycopg2.InterfaceError):
+    except _CONN_ERRORS:
         broken = True
         raise
     finally:
         p.putconn(conn, close=broken or bool(conn.closed))
 
 
-# Set per transaction so it also works through a connection pooler (Neon, Supabase).
-_TX_SETUP = "SET LOCAL search_path TO dr, public; SET LOCAL statement_timeout = 60000"
+def _safe_rollback(conn) -> None:
+    if not conn.closed:
+        try:
+            conn.rollback()
+        except _CONN_ERRORS:
+            pass
 
 
 def _to_frame(cur) -> pd.DataFrame:
@@ -103,11 +120,10 @@ def query(sql: str, params: dict | tuple | None = None) -> pd.DataFrame:
     with connection() as conn:
         try:
             with conn.cursor() as cur:
-                cur.execute(_TX_SETUP)
                 cur.execute(sql, params)
                 df = _to_frame(cur)
         finally:
-            conn.rollback()  # end the read transaction
+            _safe_rollback(conn)  # end the read transaction
     return df
 
 
@@ -124,14 +140,13 @@ def execute(sql: str, params: dict | tuple | None = None, *, actor: str) -> pd.D
     with connection() as conn:
         try:
             with conn.cursor() as cur:
-                cur.execute(_TX_SETUP)
                 cur.execute("SELECT set_config('app.actor', %s, true)", (actor,))
                 cur.execute(sql, params)
                 result = _to_frame(cur) if cur.description else cur.rowcount
             conn.commit()
             return result
         except Exception:
-            conn.rollback()
+            _safe_rollback(conn)
             raise
 
 
@@ -169,7 +184,6 @@ def run_rejection_checks(cases: list[tuple[str, str, dict | None, bool]]) -> pd.
     with connection() as conn:
         try:
             with conn.cursor() as cur:
-                cur.execute(_TX_SETUP)
                 cur.execute("SELECT set_config('app.actor', 'integrity_check', true)")
                 for label, sql, params, should_succeed in cases:
                     cur.execute("SAVEPOINT sp")
@@ -189,5 +203,5 @@ def run_rejection_checks(cases: list[tuple[str, str, dict | None, bool]]) -> pd.
                                  "result": "PASS" if outcome == expected else "FAIL",
                                  "sqlstate": code, "constraint": constraint, "message": message})
         finally:
-            conn.rollback()
+            _safe_rollback(conn)
     return pd.DataFrame(rows)
