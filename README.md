@@ -8,8 +8,8 @@ Team: Rohith Gowda Devaraju, Shreyas Dhekane. Applied Database Technologies (DSC
 | | |
 |---|---|
 | Repository | https://github.iu.edu/sdhekane/DefectRadar |
-| Video demo | _add the Kaltura/YouTube link here_ |
-| Live app | https://defectradar.streamlit.app (hosted on Streamlit Community Cloud with a Neon Postgres database) |
+| Video demo | https://iu.mediaspace.kaltura.com/media/t/1_k6inyuua |
+| Live app | https://defectradar.streamlit.app (hosted on Streamlit Community Cloud with a Neon Postgres database). If it shows a sleep screen, click "Yes, get this app back up!" and wait about a minute. |
 
 ## What it does
 
